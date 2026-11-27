@@ -83,7 +83,7 @@ def project_watchlist(
     return {
         "mode": "watchlist",
         "keywords": list(normalized),
-        "match_rule": "NFKC case-insensitive substring in source title or source summary; any keyword",
+        "match_rule": "Chuỗi con NFKC, không phân biệt hoa thường trong tiêu đề hoặc tóm tắt nguồn; khớp bất kỳ từ khóa nào",
         "items": [_serialize_item(item) for item in matches],
         "duplicates_removed": feed.duplicates_removed,
         "invalid_urls_skipped": feed.invalid_urls_skipped,

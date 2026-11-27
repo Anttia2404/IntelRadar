@@ -30,13 +30,23 @@ npm run build
 
 This uses the checked-in lockfile and does not update npm system-wide.
 
-## Local run
+## Local run with safe demo data
 
-Start FastAPI in one PowerShell window from the repository root:
+From the repository root, change to this app directory and build if `.next` is absent or dependencies changed:
 
 ```powershell
-python -B -m uvicorn intel_radar.api:create_app --factory --app-dir services/api --host 127.0.0.1 --port 8000
+Set-Location apps/web
+$env:NEXT_TELEMETRY_DISABLED = "1"
+npm run build
 ```
+
+For the clearly labeled synthetic demo, start a no-database, in-memory API in one PowerShell window from the repository root:
+
+```powershell
+python -B services/api/run_ui_demo_api.py
+```
+
+The terminal prints `Intel Radar DEMO API: 127.0.0.1:8000 — 3 synthetic in-memory items; no database or network`. Every card is labeled `DEMO` and `KHÔNG PHẢI TIN THẬT`; the API uses only an in-memory provider and does not open either database.
 
 Then start the production web app from `apps/web` in another PowerShell window:
 
@@ -45,12 +55,30 @@ $env:NEXT_TELEMETRY_DISABLED = "1"
 npm start -- --hostname 127.0.0.1 --port 3000
 ```
 
-Open `http://127.0.0.1:3000`. Both servers run on the same host because the API base is fixed to loopback. The API command uses the default read-only SQLite backend when an existing store is present.
+Open `http://127.0.0.1:3000`. Both apps bind only to loopback. Stop both terminals with Ctrl+C. This demo path does not read or write the runtime SQLite or PostgreSQL stores.
 
-The offline API contract checks use Node directly, without npm packages:
+For saved project data, use the read-only SQLite API instead of the demo launcher. From the repository root:
 
 ```powershell
-node tests/api-contract.test.mjs
+python -B -m uvicorn intel_radar.api:create_app --factory --app-dir services/api --host 127.0.0.1 --port 8000
+```
+
+The API defaults to SQLite and opens only an existing trusted store when a data route is requested; it does not create a missing store. PostgreSQL requires an explicitly injected connection factory and never falls back to SQLite. The demo launcher intentionally uses only synthetic in-memory records.
+
+For the separate offline Python preview, start a third terminal at the repository root:
+
+```powershell
+python -B services/api/run_local_ui.py
+```
+
+Open `http://127.0.0.1:8765` and choose **Dùng dữ liệu mẫu**. Verify the status says **Dữ liệu mẫu - KHÔNG PHẢI TIN THẬT**, the Save button stays disabled, and saved Watchlist keywords remain browser-local. The preview's demo mode does not open or write the SQLite store. Stop with Ctrl+C.
+
+The PostgreSQL repository is available through explicit connection injection. The first schema migration is the manually applied SQL file `services/api/migrations/0001_initial.sql`; there is no Alembic dependency or automatic migration runner. An isolated PostgreSQL test run verified this migration and repository/API path. APScheduler is implemented as an opt-in foreground adapter and pinned with hashes in `services/api/requirements-scheduler.txt`; it is not started by the API or UI. The scheduler defaults to dry-run; live refresh requires both `--foreground --live`.
+
+The offline API contract checks use Node directly, without npm packages, from the repository root:
+
+```powershell
+node apps/web/tests/api-contract.test.mjs
 ```
 
 They validate fixed-route URL construction, fetch policy, external link protocols, and watchlist limits.
@@ -59,5 +87,5 @@ They validate fixed-route URL construction, fetch policy, external link protocol
 
 - `npm run typecheck` and `npm run build` passed on Node 22.19.0.
 - Production SSR smoke through `npm start`: Feed, Watchlist, and Briefing returned HTTP 200 with a synthetic `NewsItem` held only in memory by a FastAPI test provider. This did not read the runtime SQLite database or call a live source.
-- A graphical browser check could not be completed because the separate request to open Google Chrome timed out; SSR smoke does not replace visual inspection.
+- Desktop and 390×844 browser checks covered Feed, Watchlist filtering and empty state, Daily Briefing, visible keyboard focus, and keyboard tab navigation. The Python preview demo and Watchlist add/remove/reload flow were also checked with synthetic data. These checks used an isolated in-app browser tab, not an existing Chrome profile.
 - For an API smoke without SQLite, create `create_app(items_provider=...)` with an in-memory test `NewsItem`; keep that fixture out of normal runtime configuration.

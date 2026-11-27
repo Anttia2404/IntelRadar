@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from intel_radar import api as api_module
 from intel_radar.api import create_app
 from intel_radar.models import NewsItem
+from run_ui_demo_api import demo_items
 
 
 COLLECTED = datetime(2026, 11, 26, 12, 0, tzinfo=timezone(timedelta(hours=7)))
@@ -27,6 +28,28 @@ ITEMS = (
 
 
 class FastAPIReadOnlyTests(unittest.TestCase):
+    def test_ui_demo_api_fixture_is_synthetic_and_memory_only(self):
+        items = demo_items(COLLECTED)
+        self.assertEqual(len(items), 3)
+        self.assertTrue(all(item.title.startswith("DEMO —") for item in items))
+        self.assertTrue(all(item.source_name == "Dữ liệu mẫu kiểm thử — KHÔNG PHẢI TIN THẬT" for item in items))
+        self.assertTrue(all(item.original_url.startswith("https://example.invalid/demo/") for item in items))
+        self.assertTrue(all(item.collected_at.utcoffset() is not None for item in items))
+        self.assertTrue(all(item.published_at is not None and item.published_at.utcoffset() is not None for item in items))
+
+    def test_ui_demo_api_serves_only_memory_items_without_opening_sqlite(self):
+        items = demo_items(COLLECTED)
+        with patch.object(api_module, "open_existing_project_store",
+                          side_effect=AssertionError("demo API must not open SQLite")) as open_store:
+            app = create_app(items_provider=lambda: items)
+            with TestClient(app) as client:
+                response = client.get("/api/v1/feed")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.json()["items"]), 3)
+            self.assertTrue(all(item["title"].startswith("DEMO —")
+                                for item in response.json()["items"]))
+            open_store.assert_not_called()
+
     def test_app_factory_and_health_do_not_touch_database(self):
         with patch.object(api_module, "open_existing_project_store",
                           side_effect=AssertionError("health must not open SQLite")) as open_store:

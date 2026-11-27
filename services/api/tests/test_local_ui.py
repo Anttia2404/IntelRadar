@@ -49,6 +49,10 @@ class LocalUITests(unittest.TestCase):
 
     def test_static_safety_and_actions(self):
         html = (PROJECT_ROOT / "services/api/local_ui/index.html").read_text(encoding="utf-8")
+        from html import unescape
+        decoded_html = unescape(html)
+        self.assertIn("Chọn tệp cục bộ", decoded_html)
+        self.assertIn("Bộ lọc tạm", decoded_html)
         js = (PROJECT_ROOT / "services/api/local_ui/app.js").read_text(encoding="utf-8")
         self.assertIn('id="saved"', html)
         self.assertIn('id="save"', html)

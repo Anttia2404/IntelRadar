@@ -31,7 +31,7 @@ class APIProjectionTests(unittest.TestCase):
         result = project_watchlist((self.item,), [" STRASSE ", "security"])
         self.assertEqual(len(result["items"]), 1)
         self.assertEqual(result["keywords"], ["STRASSE", "security"])
-        self.assertIn("any keyword", result["match_rule"])
+        self.assertIn("khớp bất kỳ từ khóa nào", result["match_rule"])
 
     def test_briefing_uses_existing_date_and_timezone_logic(self):
         result = project_briefing((self.item,), day=self.stamp.date(), timezone=self.stamp.tzinfo)
