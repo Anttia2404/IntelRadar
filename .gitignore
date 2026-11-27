@@ -1,0 +1,5 @@
+/services/api/runtime/intel-radar.sqlite3
+/services/api/runtime/intel-radar.sqlite3-journal
+/services/api/runtime/intel-radar.sqlite3-wal
+/services/api/runtime/intel-radar.sqlite3-shm
+/.local-postgres-smoke-20261127/

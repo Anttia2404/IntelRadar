@@ -1,0 +1,11 @@
+[
+  {
+    "tag_name": "v1.0",
+    "name": "Offline demo release",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-25T18:00:00Z",
+    "body": "Synthetic fixture release notes.",
+    "html_url": "https://example.invalid/ignored"
+  }
+]

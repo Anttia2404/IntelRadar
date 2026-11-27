@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Offline CLI fixture</title>
+    <item>
+      <title>Café Radar 🛰️</title>
+      <link>https://example.test/cafe?topic=ai</link>
+      <pubDate>Thu, 26 Nov 2026 02:00:00 +0000</pubDate>
+      <description>Local test fixture only.</description>
+    </item>
+  </channel>
+</rss>
