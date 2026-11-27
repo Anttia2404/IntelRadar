@@ -22,6 +22,22 @@ python -B services/api/run_ui_demo_api.py
 
 Mở `http://127.0.0.1:3000`. Các thẻ đều có nhãn `DEMO` và `KHÔNG PHẢI TIN THẬT`; ví dụ FastAPI cho phép thử Watchlist, bản ghi thứ ba dùng để thử bộ lọc rỗng. Dừng từng cửa sổ bằng `Ctrl+C`.
 
+## Chạy hằng ngày bằng một lệnh
+
+Từ thư mục gốc, chạy:
+
+One-time build (and after source updates): run `npm.cmd run build` in `apps/web`.
+
+```powershell
+python -B services/api/run_local_app.py
+```
+
+Mở `http://127.0.0.1:3000/`. Lệnh foreground khởi chạy FastAPI `127.0.0.1:8000` và Next.js `127.0.0.1:3000`; nhấn `Ctrl+C` để dừng. Nếu một cổng bận, launcher báo lỗi và không dừng tiến trình khác.
+
+Khởi động không gọi nguồn. Trên Feed, nhấn **Cập nhật nguồn** để gọi thủ công đúng ba URL allowlist; mỗi nguồn tối đa một GET, timeout 5 giây, chạy tuần tự. UI báo HTTP, số mục parse và số mục mới theo nguồn rồi đọc lại Feed. Lỗi một nguồn không xóa dữ liệu đã lưu.
+
+Tin được lưu ở `.local-intel-radar/intel-radar-daily.sqlite3`, một kho mới riêng và được Git ignore; không mở hoặc migrate `services/api/runtime/intel-radar.sqlite3` hiện có. Có thể chọn đường dẫn tương đối khác nằm dưới `.local-intel-radar` bằng `INTEL_RADAR_DAILY_DB_PATH` trước khi khởi chạy; không truyền đường dẫn qua HTTP. SQLite dùng cho luồng daily này. PostgreSQL vẫn là lựa chọn opt-in riêng và đã được kiểm thử; nút refresh hiện không ghi PostgreSQL. Schema PostgreSQL là SQL migration áp thủ công, không dùng Alembic.
+
 ## Preview Python offline
 
 ```powershell
@@ -58,6 +74,7 @@ Từ thư mục gốc:
 python -B -m unittest discover -s services/api/tests -t services/api
 node services/api/tests/watchlist_ui.test.js
 node apps/web/tests/api-contract.test.mjs
+node apps/web/tests/local-refresh.test.mjs
 ```
 
 Để kiểm tra source Next riêng, tại `apps/web` chạy `npm run typecheck` và `npm run build` sau khi dependency đã được cài từ lockfile.

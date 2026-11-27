@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import { safeExternalHref, validateWatchlistTerms } from "@/lib/api-contract.mjs";
 import { ViewTabs } from "@/components/view-tabs";
+import { RefreshButton } from "@/components/refresh-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -149,6 +150,8 @@ export default async function HomePage({ searchParams }: PageProps) {
       </header>
 
       <ViewTabs value={view} />
+
+      {view === "feed" ? <RefreshButton /> : null}
 
       {view === "watchlist" ? (
         <Card asChild className="filter-panel">

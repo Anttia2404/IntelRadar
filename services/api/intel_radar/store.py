@@ -278,3 +278,131 @@ def open_project_store() -> SQLiteNewsStore:
         raise
     except sqlite3.Error as error:
         raise ValueError("reserved database is invalid or unavailable") from error
+
+
+_DAILY_STORE_ROOT = ".local-intel-radar"
+_DAILY_STORE_DEFAULT = Path(_DAILY_STORE_ROOT) / "intel-radar-daily.sqlite3"
+
+
+def _daily_database_target(relative_path: str | Path, *, create: bool) -> tuple[Path, bool] | None:
+    """Resolve a dedicated local store under the project without following reparse points."""
+    raw = os.fspath(relative_path)
+    if not isinstance(raw, str) or not raw or "\x00" in raw:
+        raise ValueError("daily database path must be a workspace-relative path")
+    if any(part == ".." for part in raw.replace("\\", "/").split("/")):
+        raise ValueError("daily database path may not traverse its workspace")
+    relative = Path(raw)
+    if relative.is_absolute() or not relative.parts or relative.parts[0] != _DAILY_STORE_ROOT:
+        raise ValueError("daily database path must be under .local-intel-radar")
+    if relative.suffix.lower() != ".sqlite3":
+        raise ValueError("daily database file must use the .sqlite3 suffix")
+
+    root = Path(os.path.abspath(os.fspath(PROJECT_ROOT)))
+    try:
+        root_stat = os.lstat(root)
+    except OSError as error:
+        raise ValueError("project root is unavailable") from error
+    if _is_reparse_point(root_stat) or not stat.S_ISDIR(root_stat.st_mode):
+        raise ValueError("project root must be a real directory")
+
+    current = root
+    for part in relative.parts[:-1]:
+        current = current / part
+        try:
+            part_stat = os.lstat(current)
+        except FileNotFoundError:
+            if not create:
+                return None
+            try:
+                os.mkdir(current)
+            except FileExistsError:
+                pass
+            except OSError as error:
+                raise ValueError("daily database directory cannot be created") from error
+            try:
+                part_stat = os.lstat(current)
+            except OSError as error:
+                raise ValueError("daily database directory is unavailable") from error
+        except OSError as error:
+            raise ValueError("daily database directory cannot be inspected") from error
+        if _is_reparse_point(part_stat) or not stat.S_ISDIR(part_stat.st_mode):
+            raise ValueError("daily database path may not traverse a symlink or reparse point")
+
+    target = root.joinpath(*relative.parts)
+    created = False
+    try:
+        os.lstat(target)
+    except FileNotFoundError:
+        if not create:
+            return None
+        sidecars = tuple(target.with_name(target.name + suffix) for suffix in ("-journal", "-wal", "-shm"))
+        if any(os.path.lexists(sidecar) for sidecar in sidecars):
+            raise ValueError("orphaned daily database sidecar blocks creation")
+        flags = os.O_CREAT | os.O_EXCL | os.O_RDWR
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        try:
+            descriptor = os.open(target, flags, 0o600)
+            os.close(descriptor)
+            created = True
+        except FileExistsError as error:
+            raise ValueError("daily database appeared during creation") from error
+        except OSError as error:
+            raise ValueError("daily database cannot be created") from error
+    except OSError as error:
+        raise ValueError("daily database cannot be inspected") from error
+
+    try:
+        file_stat = os.lstat(target)
+        if not _is_safe_regular_file(file_stat):
+            raise ValueError("daily database must be an unlinked regular file")
+        for suffix in ("-journal", "-wal", "-shm"):
+            sidecar = target.with_name(target.name + suffix)
+            if os.path.lexists(sidecar) and not _is_safe_regular_file(os.lstat(sidecar)):
+                raise ValueError("daily database sidecar is unsafe")
+    except OSError as error:
+        raise ValueError("daily database is unavailable") from error
+    return target, created
+
+
+def open_existing_daily_store(relative_path: str | Path = _DAILY_STORE_DEFAULT) -> SQLiteNewsStore | None:
+    """Read the dedicated daily store without creating it or touching legacy SQLite."""
+    located = _daily_database_target(relative_path, create=False)
+    if located is None:
+        return None
+    target, _ = located
+    try:
+        connection = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=5.0)
+        return SQLiteNewsStore(connection, read_only=True)
+    except (sqlite3.Error, ValueError) as error:
+        try:
+            connection.close()
+        except (NameError, sqlite3.Error):
+            pass
+        raise ValueError("daily database is invalid or unavailable") from error
+
+
+def open_daily_store(relative_path: str | Path = _DAILY_STORE_DEFAULT) -> SQLiteNewsStore:
+    """Open/create only the separately named daily-use store, never the legacy database."""
+    located = _daily_database_target(relative_path, create=True)
+    if located is None:
+        raise ValueError("daily database path is unavailable")
+    target, created = located
+    try:
+        if not created:
+            check = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=5.0)
+            try:
+                marker = check.execute(
+                    "SELECT value FROM store_meta WHERE key = ?", ("application",)
+                ).fetchone()
+                check.execute("SELECT 1 FROM news_items LIMIT 0")
+            finally:
+                check.close()
+            if marker != (_APPLICATION_ID,):
+                raise ValueError("daily database is not an Intel Radar store")
+        connection = sqlite3.connect(target.as_uri() + "?mode=rw", uri=True, timeout=5.0)
+        return SQLiteNewsStore(connection)
+    except ValueError:
+        raise
+    except sqlite3.Error as error:
+        raise ValueError("daily database is invalid or unavailable") from error

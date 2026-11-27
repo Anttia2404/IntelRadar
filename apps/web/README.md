@@ -30,6 +30,22 @@ npm run build
 
 This uses the checked-in lockfile and does not update npm system-wide.
 
+## One-command local daily use
+
+After installing the pinned dependencies, build once in `apps/web` with `npm.cmd run build` (repeat after updating the source). From the repository root, run:
+
+```powershell
+python -B services/api/run_local_app.py
+```
+
+Open `http://127.0.0.1:3000/`. The foreground launcher starts FastAPI on `127.0.0.1:8000` and Next.js on `127.0.0.1:3000`; press Ctrl+C to stop both. If either port is occupied, it exits without stopping or changing the process that owns it.
+
+No sources are fetched at startup. On the Feed, click **Cập nhật nguồn** to make one bounded GET per each of the three fixed public sources. Results show HTTP status, parsed count, and newly inserted count, then the Feed reloads from the local store. Network errors are reported per source and previously saved items are kept.
+
+Daily data is persisted in the separate, Git-ignored `.local-intel-radar/intel-radar-daily.sqlite3`. This path is distinct from the existing `services/api/runtime/intel-radar.sqlite3`; the daily launcher never opens or migrates that legacy store. To choose another dedicated relative path under `.local-intel-radar`, set `INTEL_RADAR_DAILY_DB_PATH` before launch. The path is not accepted from HTTP requests. Do not point it at existing data unless you intend to use that Intel Radar store.
+
+The daily launcher uses SQLite for refresh and reads. The separately verified PostgreSQL API/repository remains opt-in through `create_app(backend="postgres", postgres_connection_factory=...)`; this local refresh button does not write to PostgreSQL. The first PostgreSQL schema file is manually applied SQL, not an Alembic-managed migration.
+
 ## Local run with safe demo data
 
 From the repository root, change to this app directory and build if `.next` is absent or dependencies changed:
